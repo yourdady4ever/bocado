@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Bocado</string>
+    <string name="w_day">Bocado: tu día</string>
+    <string name="w_day_d">Calorías restantes, tu siguiente recordatorio y botones para agregar comida o agua.</string>
+    <string name="w_water">Bocado: agua</string>
+    <string name="w_water_d">Cuánta agua llevas hoy, con un botón para sumar un vaso.</string>
+    <string name="add_meal">+ Comida</string>
+    <string name="add_water">+1 vaso</string>
+    <string name="water">Agua</string>
+</resources>

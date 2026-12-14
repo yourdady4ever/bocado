@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="green">#17472b</color>
+    <color name="bink">#f8f6ea</color>
+    <color name="mute">#c3d3c8</color>
+    <color name="sun">#ffd23f</color>
+    <color name="coral">#d23a15</color>
+    <color name="water">#1976bd</color>
+</resources>

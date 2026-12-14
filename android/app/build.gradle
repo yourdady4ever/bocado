@@ -1,0 +1,53 @@
+plugins { id 'com.android.application' }
+
+// La firma se lee de un archivo fuera del repositorio (no se publica).
+def ks = new Properties()
+def ksFile = new File(System.getenv('BOCADO_KEYSTORE_PROPS') ?: "${System.getProperty('user.home')}/.bocado/keystore.properties")
+if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
+
+android {
+    namespace 'app.bocado'
+    compileSdk 34
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'app.bocado'
+        minSdk 26
+        targetSdk 34
+        versionCode 3
+        versionName '1.2'
+    }
+    signingConfigs {
+        release {
+            if (ks['storeFile']) {
+                storeFile file(ks['storeFile'])
+                storePassword ks['storePassword']
+                keyAlias ks['keyAlias']
+                keyPassword ks['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ks['storeFile']) signingConfig signingConfigs.release
+        }
+    }
+    lint { checkReleaseBuilds false }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets { main { assets.srcDirs += [layout.buildDirectory.dir('web').get().asFile] } }
+}
+
+// La app web (index.html en la raíz del repositorio) se empaqueta tal cual.
+tasks.register('copyWeb', Copy) {
+    from('../..') { include 'index.html' }
+    into layout.buildDirectory.dir('web')
+}
+preBuild.dependsOn copyWeb
+
+dependencies {
+    // Escáner de códigos de barras de Google Play Services (trae su propia pantalla de cámara).
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+}

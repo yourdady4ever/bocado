@@ -52,6 +52,8 @@ html{background:var(--band)}
 .inst{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--sun);color:#1d1a08;border-radius:16px;padding:12px 12px 12px 18px;margin-top:20px}
 .inst p{flex:1 1 200px;font-weight:500}
 .inst .btn{background:#1d1a08;color:var(--sun)}
+.steps{margin:0;padding-left:1.3em;display:grid;gap:4px}
+.gk{display:flex;gap:8px}.gk input{flex:1}
 .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:23px;text-decoration:none;margin-right:auto;min-height:44px}
 .brand svg{width:30px;height:30px}
 .tabs{display:flex;gap:4px}
@@ -503,7 +505,7 @@ function vDiary(){
    <div class="mac">${[['Proteína',t.p,c.pg,'p'],['Carbohidratos',t.c,c.cg,'c'],['Grasas',t.f,c.fg,'g']].map(([n,v,g,k])=>`<div class="m-${k}"><div class="lab"><span>${n}</span><span>${fmt(v)} / ${fmt(g)} g</span></div><div class="bar"><i style="width:${Math.min(100,v/g*100).toFixed(1)}%"></i></div></div>`).join('')}</div>
    <div><div class="lab"><span>Agua</span><span>${fmtL(S.day.water*250)} / ${fmtL(c.water)} L</span></div>
     <div class="gl">${Array.from({length:gls},(_,i)=>`<button class="glass${i<S.day.water?' on':''}" data-a="water" data-v="${i+1}" aria-label="${i+1} ${i?'vasos':'vaso'} de 250 ml" aria-pressed="${i<S.day.water}"${dis()}><svg viewBox="0 0 24 32" aria-hidden="true"><path d="M6.4 13h11.2l-1.5 15.5H7.9z" class="g-w"/><path d="M3 3h18l-2.6 26.5H5.6z" class="g-o"/></svg></button>`).join('')}</div></div>
-   <div class="acts"><button class="btn sun" data-a="add" data-v="${nowMeal()}"${dis()}>Buscar alimento</button>${AI?`<button class="btn line" data-a="ai"${dis()}>Describir lo que comí</button>`:''}</div>
+   <div class="acts"><button class="btn sun" data-a="add" data-v="${nowMeal()}"${dis()}>Buscar alimento</button>${AI?`<button class="btn line" data-a="ai"${dis()}>Describir lo que comí</button>`:window.claude?'':'<a class="btn line" href="#perfil">Activar IA gratis</a>'}</div>
   </div>
  </div></section>
  <section class="pad">${instBanner()}<div class="wrap meals">${MEALS.map((m,i)=>mealCard(m,plan[i],c)).join('')}</div></section>`;
@@ -521,14 +523,20 @@ function appCards(){
  const inst=standalone()?'<p>Ya estás usando Bocado como app.</p>'
   :installEvt?'<p>Agrégala a tu pantalla de inicio para abrirla como app, incluso sin internet.</p><button class="btn" data-a="install">Instalar app</button>'
   :'<p>En iPhone: abre esta página en Safari, toca Compartir y luego “Agregar a inicio”.</p><p>En Android: abre el menú de Chrome (los tres puntos) y toca “Instalar app” o “Agregar a pantalla principal”.</p>';
+ const gk=LS.get('gkey'),gm=LS.get('gm')||[];
+ const aiCard=`<div class="card"><h2>IA para describir comidas</h2>${gk?`<p>Activada con Gemini${gm[0]?` (${esc(gm[0])})`:''}. En el Diario usa “Describir lo que comí” para registrar con texto o con una foto del plato.</p><div class="row"><button class="btn line" data-a="delkey">Quitar clave</button></div>`
+  :`<p>Gratis con tu cuenta de Google:</p><ol class="steps"><li>Abre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> e inicia sesión.</li><li>Crea una clave de API y cópiala.</li><li>Pégala aquí:</li></ol>
+  <form id="gkform" class="gk"><input id="gk" type="password" autocomplete="off" spellcheck="false" placeholder="Tu clave de Gemini" aria-label="Clave de Gemini"><button class="btn" id="gkbtn">Activar</button></form><p id="gkerr" class="err" role="alert"></p>`}
+  <p class="fine">La clave se guarda solo en este dispositivo y no se incluye en los respaldos. Lo que describes o fotografías se envía a Google para estimarlo; en el plan gratuito, Google puede usarlo para mejorar sus productos.</p></div>`;
  return `<section class="pad"><div class="wrap two" style="padding-top:0">
+ ${aiCard}
  <div class="card"><h2>Instalar en tu celular</h2>${inst}</div>
  <div class="card"><h2>Respaldo de tus datos</h2><p>Tus registros se guardan solo en este dispositivo. Descarga un respaldo de vez en cuando para no perderlos si cambias de celular o borras el navegador.</p>
  <div class="row"><button class="btn line" data-a="backup">Descargar respaldo</button><label class="btn line filebtn">Restaurar respaldo<input id="bk" type="file" accept="application/json,.json"></label></div></div>
  </div></section>`;
 }
 function backup(){
- const o={};for(let i=0;i<SO.length;i++){const k=SO.key(i);if(k&&k.startsWith('bocado:')&&!k.startsWith('bocado:shop:'))o[k]=SO.getItem(k)}
+ const o={};for(let i=0;i<SO.length;i++){const k=SO.key(i);if(k&&k.startsWith('bocado:')&&!k.startsWith('bocado:shop:')&&k!=='bocado:gkey'&&k!=='bocado:gm')o[k]=SO.getItem(k)}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'bocado',v:1,at:new Date().toISOString(),data:o})],{type:'application/json'}));
  a.download=`bocado-respaldo-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Respaldo descargado');
 }
@@ -537,7 +545,7 @@ async function restoreBk(file){
  try{
   const j=JSON.parse(await file.text());
   if(j?.app!=='bocado'||!j.data||typeof j.data!=='object')throw 0;
-  const ent=Object.entries(j.data).filter(([k,v])=>k.startsWith('bocado:')&&typeof v==='string');
+  const ent=Object.entries(j.data).filter(([k,v])=>k.startsWith('bocado:')&&k!=='bocado:gkey'&&k!=='bocado:gm'&&typeof v==='string');
   if(!ent.length)throw 0;
   if(!confirm('Esto reemplazará tus datos actuales con los del respaldo. ¿Continuar?'))return;
   for(let i=SO.length-1;i>=0;i--){const k=SO.key(i);if(k&&k.startsWith('bocado:data/'))SO.removeItem(k)}
@@ -695,7 +703,7 @@ function renderSheet(){
   <input id="q" type="search" placeholder="Busca: pollo, tortilla, pozole…" autocomplete="off" value="${esc(s.q)}" aria-label="Buscar alimento">
   <div class="chips scroll" role="group" aria-label="Categorías">${[['all','Todos'],...Object.entries(CATS)].map(([k,n])=>`<button class="chip" data-a="cat" data-v="${k}" aria-pressed="${s.cat===k}">${n}</button>`).join('')}</div>
   <ul class="flist" id="fres"></ul>
-  <div class="foot">${AI?'<button class="btn line" data-a="ai">Describir con IA</button>':''}<button class="btn line" data-a="custom">Crear alimento</button></div>
+  <div class="foot">${AI?'<button class="btn line" data-a="ai">Describir con IA</button>':window.claude?'':'<a class="btn line" href="#perfil" data-a="close">Activar IA gratis</a>'}<button class="btn line" data-a="custom">Crear alimento</button></div>
   <p class="fine">Valores aproximados por porción.</p>`;
  }else if(s.mode==='detail'){
   const d=desc();if(!d){closeSheet();return}
@@ -835,7 +843,56 @@ async function pickImg(file){
  try{const b=await shrink(file);if(S.sh.imgUrl)URL.revokeObjectURL(S.sh.imgUrl);S.sh.img=b;S.sh.imgUrl=URL.createObjectURL(b);S.sh.err=''}catch(e){S.sh.err='No pude abrir esa imagen. Prueba con JPG o PNG.'}
  renderSheet();
 }
-const parseJ=t=>{const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))};
+const parseJ=t=>{try{return JSON.parse(t)}catch(e){const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))}};
+/* IA con la clave gratuita de Gemini de la persona (solo en la versión instalable) */
+const GEM='https://generativelanguage.googleapis.com/v1beta/';
+const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(b)});
+function gemErr(st,j){
+ const m=String(j?.error?.message||'')+JSON.stringify(j?.error?.details||'');
+ if(st===400&&/API_KEY_INVALID|API key not valid/i.test(m))return{code:'key',msg:'Tu clave de Gemini no es válida. Revísala en Perfil.'};
+ if(st===400&&/location|region|country/i.test(m))return{code:'region',msg:'Gemini no está disponible en tu región.'};
+ if(st===401||st===403)return{code:'key',msg:'Google rechazó la clave. Revisa en AI Studio que siga activa.'};
+ if(st===429)return{code:'quota',msg:'Se acabó tu cuota gratuita de Gemini por ahora. Intenta más tarde.'};
+ if(st===404)return{code:'model',msg:'El modelo de Gemini ya no está disponible.'};
+ return{code:'net',msg:'Gemini no respondió. Intenta de nuevo en un momento.'};
+}
+async function gemModels(key){
+ let r;try{r=await fetch(GEM+'models?pageSize=1000',{headers:{'x-goog-api-key':key}})}catch(e){throw{code:'net',msg:'Sin conexión. Conéctate a internet para activar la IA.'}}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw gemErr(r.status,j);
+ const names=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace(/^models\//,''));
+ const ok=names.filter(n=>/^gemini-/.test(n)&&/flash/.test(n)&&!/(tts|image|live|audio|embed|thinking|exp|native|robotics|computer)/.test(n));
+ const v=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0);
+ const score=n=>(/^gemini-flash(-lite)?-latest$/.test(n)?1000:0)+v(n)*10-(/preview/.test(n)?3:0)-(/-\d{3}$/.test(n)?1:0);
+ ok.sort((a,b)=>score(b)-score(a));
+ const main=ok.find(n=>!/lite/.test(n))||ok[0],lite=ok.find(n=>/lite/.test(n)&&n!==main);
+ const out=[main,lite,...ok.filter(n=>n!==main&&n!==lite).slice(0,1)].filter(Boolean);
+ if(!out.length)throw{code:'model',msg:'Tu clave funciona, pero no encontré un modelo Gemini Flash disponible.'};
+ return out;
+}
+const gem={async json(prompt,opts={}){
+ const key=LS.get('gkey');if(!key)throw{code:'key',msg:'Agrega tu clave de Gemini en Perfil.'};
+ const parts=[{text:prompt}];
+ for(const b of opts.images||[])parts.push({inlineData:{mimeType:b.type||'image/jpeg',data:await b64(b)}});
+ const body=JSON.stringify({contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',temperature:.2}});
+ let models=LS.get('gm')||[],last=null,fresh=false;
+ if(!models.length){models=await gemModels(key);LS.set('gm',models);fresh=true}
+ for(let i=0;i<models.length;i++){
+  let r;try{r=await fetch(GEM+'models/'+encodeURIComponent(models[i])+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body})}catch(e){throw{code:'net',msg:'Sin conexión. La IA necesita internet.'}}
+  const j=await r.json().catch(()=>({}));
+  if(r.ok){const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');if(!t)throw{code:'empty',msg:'Gemini no devolvió respuesta. Intenta describirlo de otra forma.'};return parseJ(t)}
+  last=gemErr(r.status,j);
+  if(last.code==='model'&&!fresh){fresh=true;models=await gemModels(key);LS.set('gm',models);i=-1;continue}
+  if(last.code!=='quota'&&last.code!=='model')throw last;
+ }
+ throw last||{code:'model',msg:'No hay un modelo de Gemini disponible.'};
+}};
+async function saveKey(){
+ const inp=$('#gk'),btn=$('#gkbtn'),er=$('#gkerr'),k=inp.value.trim();
+ if(!/^[\w-]{20,}$/.test(k)){er.textContent='Esa clave no parece válida. Cópiala completa desde AI Studio.';return}
+ btn.disabled=true;btn.textContent='Comprobando…';er.textContent='';
+ try{const m=await gemModels(k);LS.set('gkey',k);LS.set('gm',m);AI=gem;aiImg=true;inp.value='';document.activeElement?.blur();render();toast('IA activada')}
+ catch(e){er.textContent=e?.msg||'No se pudo comprobar la clave. Revisa tu conexión.';btn.disabled=false;btn.textContent='Activar'}
+}
 async function aiRun(){
  const s=S.sh;if(!s||!AI||s.busy)return;const txt=(s.txt||'').trim();
  if(!txt&&!s.img){s.err='Escribe qué comiste o agrega una foto.';renderSheet();return}
@@ -857,7 +914,7 @@ Si no hay comida reconocible, responde {"items":[]}.`;
   if(!s.items.length)s.err='No reconocí alimentos. Describe un poco más lo que comiste.';
  }catch(e){
   if(e?.code==='not_granted'){AI=null;s.busy=false;closeSheet();toast('La IA no está disponible aquí.');return}
-  s.err=e?.code==='rate_limited'?'Demasiadas consultas seguidas. Espera un momento.':'No se pudo estimar. Intenta describirlo de otra forma.';
+  s.err=e?.msg||(e?.code==='rate_limited'?'Demasiadas consultas seguidas. Espera un momento.':'No se pudo estimar. Intenta describirlo de otra forma.');
  }
  s.busy=false;if(S.sh===s)renderSheet();
 }
@@ -910,6 +967,7 @@ const H={
  undo:()=>{const u=S.undo;S.undo=null;$('#toast').hidden=true;u?.()},
  install:()=>{const ev=installEvt;if(!ev)return;installEvt=null;ev.prompt();ev.userChoice.finally(()=>render())},
  noinst:()=>{LS.set('noinst',1);render()},
+ delkey:()=>{LS.del('gkey');LS.del('gm');AI=null;aiImg=false;render();toast('Clave quitada')},
  backup:()=>backup()
 };
 document.addEventListener('click',e=>{
@@ -931,7 +989,7 @@ document.addEventListener('change',e=>{
  else if(t.id==='bk'){restoreBk(t.files?.[0]);t.value=''}
  else if(t.dataset?.shop&&S.shop?.start){const k='shop:'+S.shop.start,o=LS.get(k)||{};if(t.checked)o[t.dataset.shop]=1;else delete o[t.dataset.shop];LS.set(k,o)}
 });
-document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='pform')saveProf();else if(e.target.id==='wform')saveW()});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='pform')saveProf();else if(e.target.id==='wform')saveW();else if(e.target.id==='gkform')saveKey()});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&S.sh)closeSheet();
  else if(e.key==='Enter'&&S.sh&&e.target.id==='amt'){e.preventDefault();saveEntry()}
@@ -947,6 +1005,7 @@ async function boot(){
   claude.use('sample').then(async s=>{if(!s)return;AI=s;try{aiImg=!!(await s.limits?.())?.images}catch(e){}render()}).catch(()=>{});
  }
  if(!st.uid)st.uid='local';
+ if(!window.claude&&LS.get('gkey')){AI=gem;aiImg=true}
  B.doc(P.prof(),(v,ok)=>{
   if(ok==='err'){clearTimeout(tm);S.err=true;render();return}
   if(!ok)return;clearTimeout(tm);
